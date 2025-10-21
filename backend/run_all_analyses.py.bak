@@ -1,0 +1,43 @@
+#!/usr/bin/env python3
+"""
+运行 data 目录下所有数据文件的全库集成分析
+"""
+import sys
+from full_library_analysis import FullLibraryAnalyzer
+
+def main():
+    """主函数"""
+    print("🚀 启动全库分析器，分析 data/ 目录下所有文件")
+    print("=" * 60)
+    
+    try:
+        analyzer = FullLibraryAnalyzer()
+        results = analyzer.analyze_all_files()
+        
+        if results:
+            print(f"\n🎉 所有分析任务完成！")
+            print(f"✅ 成功分析 {len(results)} 个文件。")
+        elif not results:
+             print("\n🤷‍ 未在 'data' 目录中找到可分析的数据文件。")
+        else:
+            print("\n❌ 分析过程中出现问题。")
+            return False
+
+    except ImportError as e:
+        print(f"❌ 无法导入分析模块: {e}")
+        print("请确保 full_library_analysis.py 文件存在且可导入")
+        return False
+        
+    except Exception as e:
+        print(f"❌ 发生未知错误: {e}")
+        return False
+    
+    return True
+
+if __name__ == "__main__":
+    success = main()
+    if success:
+        print("\n✅ 程序执行成功")
+    else:
+        print("\n❌ 程序执行失败")
+        sys.exit(1)

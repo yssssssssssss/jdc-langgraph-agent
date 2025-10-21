@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Bokeh Plot</title>
+    <style>
+      html, body {
+        box-sizing: border-box;
+        display: flow-root;
+        height: 100%;
+        margin: 0;
+        padding: 0;
+      }
+    </style>
+<script type="text/javascript" src="https://cdn.bokeh.org/bokeh/release/bokeh-3.8.0.min.js"></script>
+<script type="text/javascript">
+Bokeh.set_log_level("info");
+</script>
+  </head>
+  <body>
+    <div id="f2030b23-f618-4e40-8dba-036038db0bf8" data-root-id="p1600" style="display: contents;"></div>
+  
+    <script type="application/json" id="d670f7e9-019b-47e9-9678-14271e53ee9b">
+      {"d6c05295-a0c8-492f-beb2-a997a1d0e2a9":{"version":"3.8.0","title":"Bokeh Application","config":{"type":"object","name":"DocumentConfig","id":"p1668","attributes":{"notifications":{"type":"object","name":"Notifications","id":"p1669"}}},"roots":[{"type":"object","name":"Figure","id":"p1600","attributes":{"width":800,"x_range":{"type":"object","name":"DataRange1d","id":"p1602"},"y_range":{"type":"object","name":"FactorRange","id":"p1610","attributes":{"factors":["\u4e0a\u6d77","\u5317\u4eac","\u5e7f\u5dde","\u676d\u5dde","\u6df1\u5733"]}},"x_scale":{"type":"object","name":"LinearScale","id":"p1611"},"y_scale":{"type":"object","name":"CategoricalScale","id":"p1612"},"title":{"type":"object","name":"Title","id":"p1603","attributes":{"text":"region vs sales - \u5b50\u5f39\u56fe (\u76ee\u6807\u6bd4\u8f83)"}},"renderers":[{"type":"object","name":"GlyphRenderer","id":"p1642","attributes":{"data_source":{"type":"object","name":"ColumnDataSource","id":"p1597","attributes":{"selected":{"type":"object","name":"Selection","id":"p1598","attributes":{"indices":[],"line_indices":[]}},"selection_policy":{"type":"object","name":"UnionRenderers","id":"p1599"},"data":{"type":"map","entries":[["categories",["\u4e0a\u6d77","\u5317\u4eac","\u5e7f\u5dde","\u676d\u5dde","\u6df1\u5733"]],["actual",{"type":"ndarray","array":{"type":"bytes","data":"H4sIAAEAAAAC/wEoANf/tRX9/rbqkkCvcK040H6QQO5ILlUgq4pAzAJHrky8jEAfCUHC+CeRQNrbF0goAAAA"},"shape":[5],"dtype":"float64","order":"little"}],["target",{"type":"ndarray","array":{"type":"bytes","data":"H4sIAAEAAAAC/wEoANf/bFuA6Ap/lEBNlh3DdOmQQOrt2CvCUYxAPVm7liD3j0A94LG/pLCRQCOrC54oAAAA"},"shape":[5],"dtype":"float64","order":"little"}],["maximum",{"type":"ndarray","array":{"type":"bytes","data":"H4sIAAEAAAAC/wEoANf/R3Kgos2emUDg++Tz0SOVQLKUZ1sZs5FAxhc1XnT6k0BMWJ7vzRyWQK8Rf9ooAAAA"},"shape":[5],"dtype":"float64","order":"little"}]]}}},"view":{"type":"object","name":"CDSView","id":"p1643","attributes":{"filter":{"type":"object","name":"AllIndices","id":"p1644"}}},"glyph":{"type":"object","name":"HBar","id":"p1639","attributes":{"y":{"type":"field","field":"categories"},"height":{"type":"value","value":0.6},"right":{"type":"field","field":"maximum"},"line_color":{"type":"value","value":"lightgray"},"line_alpha":{"type":"value","value":0.5},"fill_color":{"type":"value","value":"lightgray"},"fill_alpha":{"type":"value","value":0.5},"hatch_color":{"type":"value","value":"lightgray"},"hatch_alpha":{"type":"value","value":0.5}}},"nonselection_glyph":{"type":"object","name":"HBar","id":"p1640","attributes":{"y":{"type":"field","field":"categories"},"height":{"type":"value","value":0.6},"right":{"type":"field","field":"maximum"},"line_color":{"type":"value","value":"lightgray"},"line_alpha":{"type":"value","value":0.1},"fill_color":{"type":"value","value":"lightgray"},"fill_alpha":{"type":"value","value":0.1},"hatch_color":{"type":"value","value":"lightgray"},"hatch_alpha":{"type":"value","value":0.1}}},"muted_glyph":{"type":"object","name":"HBar","id":"p1641","attributes":{"y":{"type":"field","field":"categories"},"height":{"type":"value","value":0.6},"right":{"type":"field","field":"maximum"},"line_color":{"type":"value","value":"lightgray"},"line_alpha":{"type":"value","value":0.2},"fill_color":{"type":"value","value":"lightgray"},"fill_alpha":{"type":"value","value":0.2},"hatch_color":{"type":"value","value":"lightgray"},"hatch_alpha":{"type":"value","value":0.2}}}}},{"type":"object","name":"GlyphRenderer","id":"p1653","attributes":{"data_source":{"id":"p1597"},"view":{"type":"object","name":"CDSView","id":"p1654","attributes":{"filter":{"type":"object","name":"AllIndices","id":"p1655"}}},"glyph":{"type":"object","name":"HBar","id":"p1650","attributes":{"y":{"type":"field","field":"categories"},"height":{"type":"value","value":0.3},"right":{"type":"field","field":"target"},"line_color":{"type":"value","value":"orange"},"line_alpha":{"type":"value","value":0.7},"fill_color":{"type":"value","value":"orange"},"fill_alpha":{"type":"value","value":0.7},"hatch_color":{"type":"value","value":"orange"},"hatch_alpha":{"type":"value","value":0.7}}},"nonselection_glyph":{"type":"object","name":"HBar","id":"p1651","attributes":{"y":{"type":"field","field":"categories"},"height":{"type":"value","value":0.3},"right":{"type":"field","field":"target"},"line_color":{"type":"value","value":"orange"},"line_alpha":{"type":"value","value":0.1},"fill_color":{"type":"value","value":"orange"},"fill_alpha":{"type":"value","value":0.1},"hatch_color":{"type":"value","value":"orange"},"hatch_alpha":{"type":"value","value":0.1}}},"muted_glyph":{"type":"object","name":"HBar","id":"p1652","attributes":{"y":{"type":"field","field":"categories"},"height":{"type":"value","value":0.3},"right":{"type":"field","field":"target"},"line_color":{"type":"value","value":"orange"},"line_alpha":{"type":"value","value":0.2},"fill_color":{"type":"value","value":"orange"},"fill_alpha":{"type":"value","value":0.2},"hatch_color":{"type":"value","value":"orange"},"hatch_alpha":{"type":"value","value":0.2}}}}},{"type":"object","name":"GlyphRenderer","id":"p1663","attributes":{"data_source":{"id":"p1597"},"view":{"type":"object","name":"CDSView","id":"p1664","attributes":{"filter":{"type":"object","name":"AllIndices","id":"p1665"}}},"glyph":{"type":"object","name":"HBar","id":"p1660","attributes":{"y":{"type":"field","field":"categories"},"height":{"type":"value","value":0.2},"right":{"type":"field","field":"actual"},"line_color":{"type":"value","value":"steelblue"},"fill_color":{"type":"value","value":"steelblue"},"hatch_color":{"type":"value","value":"steelblue"}}},"nonselection_glyph":{"type":"object","name":"HBar","id":"p1661","attributes":{"y":{"type":"field","field":"categories"},"height":{"type":"value","value":0.2},"right":{"type":"field","field":"actual"},"line_color":{"type":"value","value":"steelblue"},"line_alpha":{"type":"value","value":0.1},"fill_color":{"type":"value","value":"steelblue"},"fill_alpha":{"type":"value","value":0.1},"hatch_color":{"type":"value","value":"steelblue"},"hatch_alpha":{"type":"value","value":0.1}}},"muted_glyph":{"type":"object","name":"HBar","id":"p1662","attributes":{"y":{"type":"field","field":"categories"},"height":{"type":"value","value":0.2},"right":{"type":"field","field":"actual"},"line_color":{"type":"value","value":"steelblue"},"line_alpha":{"type":"value","value":0.2},"fill_color":{"type":"value","value":"steelblue"},"fill_alpha":{"type":"value","value":0.2},"hatch_color":{"type":"value","value":"steelblue"},"hatch_alpha":{"type":"value","value":0.2}}}}}],"toolbar":{"type":"object","name":"Toolbar","id":"p1609","attributes":{"tools":[{"type":"object","name":"PanTool","id":"p1623"},{"type":"object","name":"WheelZoomTool","id":"p1624","attributes":{"renderers":"auto"}},{"type":"object","name":"BoxZoomTool","id":"p1625","attributes":{"dimensions":"both","overlay":{"type":"object","name":"BoxAnnotation","id":"p1626","attributes":{"syncable":false,"line_color":"black","line_alpha":1.0,"line_width":2,"line_dash":[4,4],"fill_color":"lightgrey","fill_alpha":0.5,"level":"overlay","visible":false,"left":{"type":"number","value":"nan"},"right":{"type":"number","value":"nan"},"top":{"type":"number","value":"nan"},"bottom":{"type":"number","value":"nan"},"left_units":"canvas","right_units":"canvas","top_units":"canvas","bottom_units":"canvas","handles":{"type":"object","name":"BoxInteractionHandles","id":"p1632","attributes":{"all":{"type":"object","name":"AreaVisuals","id":"p1631","attributes":{"fill_color":"white","hover_fill_color":"lightgray"}}}}}}}},{"type":"object","name":"SaveTool","id":"p1633"},{"type":"object","name":"ResetTool","id":"p1634"},{"type":"object","name":"HelpTool","id":"p1635"},{"type":"object","name":"HoverTool","id":"p1667","attributes":{"renderers":"auto","tooltips":[["region","@categories"],["\u5b9e\u9645\u503c","@actual{0.00}"],["\u76ee\u6807\u503c","@target{0.00}"],["\u6700\u5927\u503c","@maximum{0.00}"]],"sort_by":null}}]}},"toolbar_location":"above","left":[{"type":"object","name":"CategoricalAxis","id":"p1618","attributes":{"ticker":{"type":"object","name":"CategoricalTicker","id":"p1619"},"formatter":{"type":"object","name":"CategoricalTickFormatter","id":"p1620"},"major_label_policy":{"type":"object","name":"AllLabels","id":"p1621"}}}],"below":[{"type":"object","name":"LinearAxis","id":"p1613","attributes":{"ticker":{"type":"object","name":"BasicTicker","id":"p1614","attributes":{"mantissas":[1,2,5]}},"formatter":{"type":"object","name":"BasicTickFormatter","id":"p1615"},"major_label_policy":{"type":"object","name":"AllLabels","id":"p1616"}}}],"center":[{"type":"object","name":"Grid","id":"p1617","attributes":{"axis":{"id":"p1613"}}},{"type":"object","name":"Grid","id":"p1622","attributes":{"dimension":1,"axis":{"id":"p1618"}}},{"type":"object","name":"Legend","id":"p1645","attributes":{"location":"bottom_right","items":[{"type":"object","name":"LegendItem","id":"p1646","attributes":{"label":{"type":"value","value":"\u6700\u5927\u503c"},"renderers":[{"id":"p1642"}]}},{"type":"object","name":"LegendItem","id":"p1656","attributes":{"label":{"type":"value","value":"\u76ee\u6807\u503c"},"renderers":[{"id":"p1653"}]}},{"type":"object","name":"LegendItem","id":"p1666","attributes":{"label":{"type":"value","value":"\u5b9e\u9645\u503c"},"renderers":[{"id":"p1663"}]}}]}}]}}]}}
+    </script>
+    <script type="text/javascript">
+      (function() {
+        const fn = function() {
+          Bokeh.safely(function() {
+            (function(root) {
+              function embed_document(root) {
+              const docs_json = document.getElementById('d670f7e9-019b-47e9-9678-14271e53ee9b').textContent;
+              const render_items = [{"docid":"d6c05295-a0c8-492f-beb2-a997a1d0e2a9","roots":{"p1600":"f2030b23-f618-4e40-8dba-036038db0bf8"},"root_ids":["p1600"]}];
+              root.Bokeh.embed.embed_items(docs_json, render_items);
+              }
+              if (root.Bokeh !== undefined) {
+                embed_document(root);
+              } else {
+                let attempts = 0;
+                const timer = setInterval(function(root) {
+                  if (root.Bokeh !== undefined) {
+                    clearInterval(timer);
+                    embed_document(root);
+                  } else {
+                    attempts++;
+                    if (attempts > 100) {
+                      clearInterval(timer);
+                      console.log("Bokeh: ERROR: Unable to run BokehJS code because BokehJS library is missing");
+                    }
+                  }
+                }, 10, root)
+              }
+            })(window);
+          });
+        };
+        if (document.readyState != "loading") fn();
+        else document.addEventListener("DOMContentLoaded", fn);
+      })();
+    </script>
+  </body>
+</html>

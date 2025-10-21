@@ -1,0 +1,942 @@
+"""
+全库集成数据分析系统
+充分利用每个可视化库的独特优势
+"""
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+import seaborn as sns
+import glob
+import os
+from pathlib import Path
+from datetime import datetime
+import warnings
+import csv
+warnings.filterwarnings('ignore')
+
+# 设置中文字体
+plt.rcParams['font.sans-serif'] = ['SimHei', 'Microsoft YaHei']
+plt.rcParams['axes.unicode_minus'] = False
+
+# 导入所有可视化库
+import plotly.express as px
+import plotly.graph_objects as go
+from plotly.subplots import make_subplots
+import plotly.figure_factory as ff
+
+from pyecharts.charts import Bar, Line, Scatter, Pie, Radar, Funnel, Gauge, WordCloud
+from pyecharts import options as opts
+from pyecharts.globals import ThemeType
+from pyecharts.commons.utils import JsCode
+
+from bokeh.plotting import figure, save, output_file
+from bokeh.models import HoverTool, ColumnDataSource
+from bokeh.layouts import gridplot, column, row
+from bokeh.palettes import Category20c
+from bokeh.transform import cumsum
+from bokeh.io import curdoc
+
+class FullLibraryAnalyzer:
+    """全库集成分析器 - 充分利用每个库的特色"""
+    
+    def __init__(self, output_base_dir: str = "full_results"):
+        self.output_base_dir = Path(output_base_dir)
+
+    def get_latest_data_file(self, data_dir: str = "data") -> Path:
+        """在 data 目录下找到修改时间最新的 CSV/Excel 文件"""
+        base = Path(data_dir)
+        if not base.exists():
+            raise FileNotFoundError(f"未找到数据目录: {base.resolve()}")
+        patterns = ["*.csv", "*.xlsx", "*.xls"]
+        candidates = []
+        for pat in patterns:
+            candidates.extend(base.glob(pat))
+        if not candidates:
+            raise FileNotFoundError(f"未在 {base.resolve()} 下找到 CSV/Excel 数据文件")
+        candidates.sort(key=lambda p: p.stat().st_mtime, reverse=True)
+        return candidates[0]
+
+    def load_latest_dataframe(self, data_dir: str = "data", **read_kwargs):
+        """读取 data 目录下最新 CSV/Excel 文件，返回 (df, Path)"""
+        latest = self.get_latest_data_file(data_dir)
+        suffix = latest.suffix.lower()
+        if suffix == ".csv":
+            df = pd.read_csv(latest, **read_kwargs)
+        elif suffix in (".xlsx", ".xls"):
+            df = pd.read_excel(latest, **read_kwargs)
+        else:
+            raise ValueError(f"不支持的文件类型: {suffix}")
+        return df, latest
+
+    def _load_dataframe(self, data_file: str):
+        """
+        加载数据文件，自动检测CSV分隔符，并处理Excel。
+        """
+        print(f"⏳ 正在加载数据文件: {data_file}")
+        try:
+            if data_file.lower().endswith('.csv'):
+                # 自动检测分隔符
+                separator = ','  # 默认值
+                try:
+                    with open(data_file, 'r', encoding='utf-8-sig') as f:
+                        # 读取文件样本以推断分隔符
+                        sample = f.read(4096)
+                        # Sniffer在样本为空或只有一行时可能会失败
+                        if sample:
+                            # 增加常见分隔符
+                            dialect = csv.Sniffer().sniff(sample, delimiters=',\t;|')
+                            separator = dialect.delimiter
+                            print(f"🔍 自动检测到CSV分隔符: '{separator}'")
+                        else:
+                            print("⚠️ 文件样本为空，使用默认分隔符 ','。")
+                except (csv.Error, UnicodeDecodeError) as e:
+                    print(f"⚠️ 无法自动检测分隔符，将使用默认的逗号 ','。错误: {e}")
+
+                # 使用检测到的分隔符和 utf-8-sig 编码读取CSV
+                # 使用 engine='python' 提高对复杂分隔符的兼容性
+                return pd.read_csv(data_file, encoding='utf-8-sig', sep=separator, engine='python')
+            
+            elif data_file.lower().endswith(('.xlsx', '.xls')):
+                # 读取Excel文件
+                return pd.read_excel(data_file)
+            
+            else:
+                print(f"❌ 不支持的文件类型: {data_file}")
+                return None
+
+        except Exception as e:
+            print(f"❌ 读取数据文件时发生严重错误: {e}")
+            return None
+        
+    def find_data_files(self, data_dir: str = "data"):
+        """在指定目录中自动发现数据文件"""
+        base = Path(data_dir)
+        if not base.exists():
+            print(f"⚠️ 数据目录未找到: {base.resolve()}")
+            return []
+        
+        patterns = ["*.csv", "*.xlsx", "*.xls"]
+        all_files = []
+        for pat in patterns:
+            all_files.extend(base.glob(pat))
+
+        exclude_patterns = ['cleaned_', 'output_', 'result_', 'final_', 'temp_']
+        data_files = []
+        
+        for file_path in all_files:
+            if not any(file_path.name.startswith(pattern) for pattern in exclude_patterns):
+                data_files.append(str(file_path))
+            
+        return data_files
+    
+    def setup_output_directory(self, data_file: str):
+        """创建输出目录"""
+        file_stem = Path(data_file).stem
+        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        
+        # 查找现有的匹配目录以确定序列号
+        existing_dirs = list(self.output_base_dir.glob(f"{file_stem}_{timestamp}_*"))
+        next_seq = len(existing_dirs) + 1
+        
+        # 构建新的目录名
+        output_dir_name = f"{file_stem}_{timestamp}_{next_seq:03d}"
+        output_dir = self.output_base_dir / output_dir_name
+        
+        output_dir.mkdir(parents=True, exist_ok=True)
+        return output_dir
+    
+    def matplotlib_charts(self, df, output_dir, numeric_cols):
+        """Matplotlib - 基础图表专家"""
+        print("🎨 Matplotlib - 生成基础统计图表...")
+        charts = []
+        
+        # 1. 经典直方图网格
+        if len(numeric_cols) > 0:
+            n_cols = min(len(numeric_cols), 6)
+            fig, axes = plt.subplots(2, 3, figsize=(18, 12))
+            axes = axes.flatten()
+            
+            for i, col in enumerate(numeric_cols[:6]):
+                if i < len(axes):
+                    axes[i].hist(df[col].dropna(), bins=50, alpha=0.7, 
+                               color=plt.get_cmap('Set3')(i), edgecolor='black', linewidth=0.5)
+                    axes[i].set_title(f'{col} 分布', fontsize=12, fontweight='bold')
+                    axes[i].set_xlabel(col, fontsize=10)
+                    axes[i].set_ylabel('频次', fontsize=10)
+                    axes[i].grid(True, alpha=0.3)
+                    axes[i].axvline(df[col].mean(), color='red', linestyle='--', 
+                                  label=f'均值: {df[col].mean():.2f}')
+                    axes[i].legend()
+            
+            for i in range(n_cols, len(axes)):
+                axes[i].set_visible(False)
+                
+            plt.suptitle('Matplotlib - 数据分布分析', fontsize=16, fontweight='bold')
+            plt.tight_layout()
+            chart_path = output_dir / 'matplotlib_distributions.png'
+            plt.savefig(chart_path, dpi=300, bbox_inches='tight')
+            plt.close()
+            charts.append(str(chart_path.name))
+            print(f"  ✅ 分布图: {chart_path.name}")
+        
+        # 2. 专业散点图矩阵
+        if len(numeric_cols) >= 2:
+            fig, axes = plt.subplots(len(numeric_cols), len(numeric_cols), 
+                                   figsize=(15, 15))
+            
+            for i, col1 in enumerate(numeric_cols):
+                for j, col2 in enumerate(numeric_cols):
+                    if i == j:
+                        # 对角线显示直方图
+                        axes[i, j].hist(df[col1].dropna(), bins=30, alpha=0.7, 
+                                      color=plt.get_cmap('viridis')(i/len(numeric_cols)))
+                        axes[i, j].set_title(f'{col1}')
+                    else:
+                        # 非对角线显示散点图
+                        axes[i, j].scatter(df[col2], df[col1], alpha=0.5, s=10,
+                                         color=plt.get_cmap('plasma')(i/len(numeric_cols)))
+                        axes[i, j].set_xlabel(col2)
+                        axes[i, j].set_ylabel(col1)
+            
+            plt.suptitle('Matplotlib - 变量关系矩阵', fontsize=16, fontweight='bold')
+            plt.tight_layout()
+            chart_path = output_dir / 'matplotlib_scatter_matrix.png'
+            plt.savefig(chart_path, dpi=300, bbox_inches='tight')
+            plt.close()
+            charts.append(str(chart_path.name))
+            print(f"  ✅ 散点矩阵: {chart_path.name}")
+        
+        return charts
+    
+    def seaborn_charts(self, df, output_dir, numeric_cols):
+        """Seaborn - 统计可视化专家"""
+        print("📊 Seaborn - 生成统计分析图表...")
+        charts = []
+        
+        # 1. 高级相关性热图
+        if len(numeric_cols) > 1:
+            plt.figure(figsize=(14, 12))
+            corr_matrix = df[numeric_cols].corr()
+            
+            # 创建遮罩矩阵
+            mask = np.triu(np.ones_like(corr_matrix, dtype=bool))
+            
+            # 自定义调色板
+            cmap = sns.diverging_palette(230, 20, as_cmap=True)
+            
+            # 绘制热图
+            sns.heatmap(corr_matrix, mask=mask, cmap=cmap, center=0,
+                       square=True, annot=True, fmt='.3f', 
+                       cbar_kws={"shrink": .8}, linewidths=0.5)
+            
+            plt.title('Seaborn - 高级相关性分析热图', fontsize=16, fontweight='bold', pad=20)
+            plt.tight_layout()
+            chart_path = output_dir / 'seaborn_correlation_heatmap.png'
+            plt.savefig(chart_path, dpi=300, bbox_inches='tight')
+            plt.close()
+            charts.append(str(chart_path.name))
+            print(f"  ✅ 相关性热图: {chart_path.name}")
+        
+        # 2. 专业箱线图
+        if len(numeric_cols) > 0:
+            plt.figure(figsize=(16, 10))
+            
+            # 数据标准化用于比较
+            df_normalized = df[numeric_cols].apply(lambda x: (x - x.mean()) / x.std())
+            
+            sns.boxplot(data=df_normalized, palette="Set2")
+            plt.title('Seaborn - 标准化箱线图分析', fontsize=16, fontweight='bold')
+            plt.xlabel('变量', fontsize=12)
+            plt.ylabel('标准化值', fontsize=12)
+            plt.xticks(rotation=45)
+            plt.grid(True, alpha=0.3)
+            plt.tight_layout()
+            
+            chart_path = output_dir / 'seaborn_boxplots.png'
+            plt.savefig(chart_path, dpi=300, bbox_inches='tight')
+            plt.close()
+            charts.append(str(chart_path.name))
+            print(f"  ✅ 箱线图: {chart_path.name}")
+        
+        # 3. 小提琴图 + 散点图组合
+        if len(numeric_cols) >= 2:
+            fig, axes = plt.subplots(2, 2, figsize=(16, 12))
+            
+            # 小提琴图
+            sns.violinplot(data=df[numeric_cols[:4]], ax=axes[0,0], palette="muted")
+            axes[0,0].set_title('小提琴图 - 分布形状分析')
+            axes[0,0].tick_params(axis='x', rotation=45)
+            
+            # 回归散点图
+            if len(numeric_cols) >= 2:
+                sns.regplot(data=df, x=numeric_cols[0], y=numeric_cols[1], 
+                           ax=axes[0,1], scatter_kws={'alpha':0.6})
+                axes[0,1].set_title(f'回归分析: {numeric_cols[0]} vs {numeric_cols[1]}')
+            
+            # 密度图
+            if len(numeric_cols) >= 2:
+                sns.kdeplot(data=df, x=numeric_cols[0], y=numeric_cols[1], 
+                           ax=axes[1,0], cmap="Blues", fill=True)
+                axes[1,0].set_title('核密度估计图')
+            
+            # 分布对比
+            for i, col in enumerate(numeric_cols[:3]):
+                sns.histplot(df[col], ax=axes[1,1], alpha=0.6, 
+                           label=col, kde=True)
+            axes[1,1].set_title('多变量分布对比')
+            axes[1,1].legend()
+            
+            plt.suptitle('Seaborn - 高级统计分析组合', fontsize=16, fontweight='bold')
+            plt.tight_layout()
+            chart_path = output_dir / 'seaborn_advanced_analysis.png'
+            plt.savefig(chart_path, dpi=300, bbox_inches='tight')
+            plt.close()
+            charts.append(str(chart_path.name))
+            print(f"  ✅ 高级分析: {chart_path.name}")
+        
+        return charts
+    
+    def plotly_charts(self, df, output_dir, numeric_cols):
+        """Plotly - 交互式图表专家"""
+        print("🎯 Plotly - 生成交互式图表...")
+        charts = []
+        
+        # 1. 3D散点图
+        if len(numeric_cols) >= 3:
+            fig = px.scatter_3d(
+                df.sample(min(2000, len(df))),  # 采样提高性能
+                x=numeric_cols[0], 
+                y=numeric_cols[1], 
+                z=numeric_cols[2],
+                color=numeric_cols[0] if len(numeric_cols) > 3 else None,
+                size=numeric_cols[3] if len(numeric_cols) > 3 else None,
+                title=f'Plotly - 3D交互式散点图',
+                labels={col: col.replace('_', ' ').title() for col in numeric_cols[:4]}
+            )
+            fig.update_layout(
+                scene=dict(
+                    xaxis_title=numeric_cols[0],
+                    yaxis_title=numeric_cols[1],
+                    zaxis_title=numeric_cols[2]
+                ),
+                width=1000,
+                height=700
+            )
+            
+            chart_path = output_dir / 'plotly_3d_scatter.html'
+            fig.write_html(chart_path)
+            charts.append(str(chart_path.name))
+            print(f"  ✅ 3D散点图: {chart_path.name}")
+        
+        # 2. 交互式相关性热图
+        if len(numeric_cols) > 1:
+            corr_matrix = df[numeric_cols].corr()
+            
+            fig = go.Figure(data=go.Heatmap(
+                z=corr_matrix.values,
+                x=corr_matrix.columns,
+                y=corr_matrix.columns,
+                colorscale='RdBu',
+                zmid=0,
+                text=corr_matrix.round(3).values,
+                texttemplate="%{text}",
+                textfont={"size": 12},
+                hoverongaps=False,
+                hovertemplate='%{x} vs %{y}<br>相关系数: %{z:.3f}<extra></extra>'
+            ))
+            
+            fig.update_layout(
+                title='Plotly - 交互式相关性热图',
+                width=800,
+                height=800,
+                xaxis_title='变量',
+                yaxis_title='变量'
+            )
+            
+            chart_path = output_dir / 'plotly_correlation_heatmap.html'
+            fig.write_html(chart_path)
+            charts.append(str(chart_path.name))
+            print(f"  ✅ 交互式热图: {chart_path.name}")
+        
+        # 3. 多子图仪表板
+        if len(numeric_cols) >= 2:
+            fig = make_subplots(
+                rows=2, cols=2,
+                subplot_titles=[
+                    f'{col} 分布' for col in numeric_cols[:4]
+                ],
+                specs=[[{"secondary_y": False}, {"secondary_y": False}],
+                       [{"secondary_y": False}, {"secondary_y": False}]]
+            )
+            
+            colors = ['blue', 'red', 'green', 'orange']
+            
+            for i, col in enumerate(numeric_cols[:4]):
+                row = i // 2 + 1
+                col_pos = i % 2 + 1
+                
+                # 添加直方图
+                fig.add_trace(
+                    go.Histogram(
+                        x=df[col], 
+                        name=col,
+                        marker_color=colors[i],
+                        opacity=0.7,
+                        showlegend=False
+                    ),
+                    row=row, col=col_pos
+                )
+            
+            fig.update_layout(
+                title_text="Plotly - 交互式多变量分布仪表板",
+                height=600,
+                showlegend=False
+            )
+            
+            chart_path = output_dir / 'plotly_dashboard.html'
+            fig.write_html(chart_path)
+            charts.append(str(chart_path.name))
+            print(f"  ✅ 交互式仪表板: {chart_path.name}")
+        
+        # 4. 动态气泡图
+        if len(numeric_cols) >= 3:
+            fig = px.scatter(
+                df.sample(min(1000, len(df))),
+                x=numeric_cols[0],
+                y=numeric_cols[1], 
+                size=numeric_cols[2],
+                color=numeric_cols[0],
+                hover_data=numeric_cols[:4],
+                title="Plotly - 动态气泡图",
+                size_max=60
+            )
+            
+            fig.update_layout(
+                width=1000,
+                height=600,
+                hovermode='closest'
+            )
+            
+            chart_path = output_dir / 'plotly_bubble_chart.html'
+            fig.write_html(chart_path)
+            charts.append(str(chart_path.name))
+            print(f"  ✅ 动态气泡图: {chart_path.name}")
+        
+        return charts
+    
+    def pyecharts_charts(self, df, output_dir, numeric_cols):
+        """pyecharts - 中文商业图表专家"""
+        print("🏢 pyecharts - 生成中文商业图表...")
+        charts = []
+        
+        # 1. 专业柱状图
+        if len(numeric_cols) > 0:
+            col = numeric_cols[0]
+            # 创建分箱数据
+            bins = pd.cut(df[col].dropna(), bins=12)
+            bin_counts = bins.value_counts().sort_index()
+            
+            bar = (
+                Bar(init_opts=opts.InitOpts(
+                    theme=ThemeType.MACARONS,
+                    width="1200px",
+                    height="600px"
+                ))
+                .add_xaxis([f"{interval.left:.0f}-{interval.right:.0f}" 
+                           for interval in bin_counts.index])
+                .add_yaxis(
+                    f"{col} 分布",
+                    bin_counts.values.tolist(),
+                    itemstyle_opts=opts.ItemStyleOpts(
+                        color=JsCode("""
+                        function(params) {
+                            var colorList = ['#c23531','#2f4554', '#61a0a8', '#d48265', 
+                                           '#91c7ae','#749f83', '#ca8622', '#bda29a',
+                                           '#6e7074', '#546570', '#c4ccd3'];
+                            return colorList[params.dataIndex % colorList.length];
+                        }
+                        """)
+                    )
+                )
+                .set_global_opts(
+                    title_opts=opts.TitleOpts(
+                        title=f"pyecharts - {col} 专业分布分析",
+                        subtitle="数据分布统计图表",
+                        pos_left="center"
+                    ),
+                    xaxis_opts=opts.AxisOpts(
+                        axislabel_opts=opts.LabelOpts(rotate=-45),
+                        name="数值区间"
+                    ),
+                    yaxis_opts=opts.AxisOpts(name="频次"),
+                    toolbox_opts=opts.ToolboxOpts(),
+                    datazoom_opts=[opts.DataZoomOpts()],
+                )
+                .set_series_opts(
+                    label_opts=opts.LabelOpts(is_show=True, position="top")
+                )
+            )
+            
+            chart_path = output_dir / 'pyecharts_professional_bar.html'
+            bar.render(str(chart_path))
+            charts.append(str(chart_path.name))
+            print(f"  ✅ 专业柱状图: {chart_path.name}")
+        
+        # 2. 多维雷达图
+        if len(numeric_cols) >= 3:
+            # 计算每个变量的统计指标
+            stats_data = []
+            categories = ['最小值', '25%分位', '中位数', '75%分位', '最大值', '均值']
+            
+            for col in numeric_cols[:5]:  # 最多5个变量
+                col_stats = [
+                    df[col].min(),
+                    df[col].quantile(0.25),
+                    df[col].median(), 
+                    df[col].quantile(0.75),
+                    df[col].max(),
+                    df[col].mean()
+                ]
+                # 标准化到0-100范围
+                col_stats_norm = [(x - min(col_stats)) / (max(col_stats) - min(col_stats)) * 100 
+                                 for x in col_stats]
+                stats_data.append(col_stats_norm)
+            
+            radar = (
+                Radar(init_opts=opts.InitOpts(
+                    width="1000px", 
+                    height="700px",
+                    theme=ThemeType.SHINE
+                ))
+                .add_schema(
+                    schema=[
+                        opts.RadarIndicatorItem(name=cat, max_=100) 
+                        for cat in categories
+                    ],
+                    splitarea_opt=opts.SplitAreaOpts(
+                        is_show=True, 
+                        areastyle_opts=opts.AreaStyleOpts(opacity=1)
+                    ),
+                    textstyle_opts=opts.TextStyleOpts(color="#fff"),
+                )
+            )
+            
+            colors = ["#cd201f", "#2f4554", "#61a0a8", "#d48265", "#91c7ae"]
+            for i, col in enumerate(numeric_cols[:5]):
+                radar.add(
+                    series_name=col,
+                    data=[stats_data[i]],
+                    linestyle_opts=opts.LineStyleOpts(color=colors[i % len(colors)]),
+                    areastyle_opts=opts.AreaStyleOpts(opacity=0.2, color=colors[i % len(colors)])
+                )
+            
+            radar.set_global_opts(
+                title_opts=opts.TitleOpts(title="pyecharts - 多维数据雷达分析"),
+                legend_opts=opts.LegendOpts()
+            )
+            
+            chart_path = output_dir / 'pyecharts_radar_chart.html'
+            radar.render(str(chart_path))
+            charts.append(str(chart_path.name))
+            print(f"  ✅ 雷达图: {chart_path.name}")
+        
+        # 3. 动态折线图
+        if len(numeric_cols) >= 2:
+            # 取前100个数据点
+            sample_df = df.head(100)
+            
+            line = (
+                Line(init_opts=opts.InitOpts(
+                    width="1200px",
+                    height="600px", 
+                    theme=ThemeType.ROMANTIC
+                ))
+                .add_xaxis(list(range(len(sample_df))))
+            )
+            
+            colors = ["#5470c6", "#91cc75", "#fac858", "#ee6666", "#73c0de"]
+            for i, col in enumerate(numeric_cols[:4]):
+                line.add_yaxis(
+                    series_name=col,
+                    y_axis=sample_df[col].tolist(),
+                    is_smooth=True,
+                    symbol="circle",
+                    symbol_size=6,
+                    linestyle_opts=opts.LineStyleOpts(color=colors[i % len(colors)], width=3),
+                    itemstyle_opts=opts.ItemStyleOpts(color=colors[i % len(colors)])
+                )
+            
+            line.set_global_opts(
+                title_opts=opts.TitleOpts(
+                    title="pyecharts - 动态趋势分析",
+                    subtitle="数据变化趋势图"
+                ),
+                xaxis_opts=opts.AxisOpts(name="数据点"),
+                yaxis_opts=opts.AxisOpts(name="数值"),
+                tooltip_opts=opts.TooltipOpts(trigger="axis"),
+                toolbox_opts=opts.ToolboxOpts(),
+                datazoom_opts=[
+                    opts.DataZoomOpts(range_start=0, range_end=100),
+                    opts.DataZoomOpts(type_="inside")
+                ]
+            )
+            
+            chart_path = output_dir / 'pyecharts_dynamic_line.html'
+            line.render(str(chart_path))
+            charts.append(str(chart_path.name))
+            print(f"  ✅ 动态折线图: {chart_path.name}")
+        
+        # 4. 仪表盘
+        if len(numeric_cols) > 0:
+            col = numeric_cols[0]
+            avg_value = df[col].mean()
+            max_value = df[col].max()
+            
+            gauge = (
+                Gauge(init_opts=opts.InitOpts(
+                    width="800px",
+                    height="600px",
+                    theme=ThemeType.DARK
+                ))
+                .add(
+                    series_name=f"{col} 平均值",
+                    data_pair=[(f"{col} 均值", round(avg_value/max_value*100, 1))],
+                    radius="75%"
+                )
+                .set_global_opts(
+                    title_opts=opts.TitleOpts(
+                        title=f"pyecharts - {col} 性能仪表盘"
+                    )
+                )
+            )
+            
+            chart_path = output_dir / 'pyecharts_gauge.html'
+            gauge.render(str(chart_path))
+            charts.append(str(chart_path.name))
+            print(f"  ✅ 仪表盘: {chart_path.name}")
+        
+        return charts
+    
+    def bokeh_charts(self, df, output_dir, numeric_cols):
+        """Bokeh - 专业交互式仪表板"""
+        print("📈 Bokeh - 生成专业交互式仪表板...")
+        charts = []
+        
+        if len(numeric_cols) >= 2:
+            # 1. 交互式散点图
+            source = ColumnDataSource(df.sample(min(1000, len(df))))
+            
+            p1 = figure(
+                width=600, height=400,
+                title=f"Bokeh - {numeric_cols[0]} vs {numeric_cols[1]} 交互散点图",
+                tools="pan,wheel_zoom,box_zoom,reset,save"
+            )
+            
+            scatter = p1.scatter(
+                numeric_cols[0], numeric_cols[1], 
+                source=source, size=8, alpha=0.6,
+                color='navy'
+            )
+            
+            # 添加悬停工具
+            hover = HoverTool(
+                tooltips=[
+                    (numeric_cols[0], f"@{{{numeric_cols[0]}}}"),
+                    (numeric_cols[1], f"@{{{numeric_cols[1]}}}")
+                ]
+            )
+            p1.add_tools(hover)
+            
+            # 2. 直方图
+            hist, edges = np.histogram(df[numeric_cols[0]].dropna(), bins=50)
+            
+            p2 = figure(
+                width=600, height=400,
+                title=f"Bokeh - {numeric_cols[0]} 分布直方图",
+                tools="pan,wheel_zoom,box_zoom,reset,save"
+            )
+            
+            p2.quad(
+                top=hist, bottom=0, left=edges[:-1], right=edges[1:],
+                fill_color="skyblue", line_color="white", alpha=0.7
+            )
+            
+            # 3. 时间序列图（如果有足够数据）
+            sample_df = df.head(200)
+            p3 = figure(
+                width=1200, height=400,
+                title="Bokeh - 多变量时间序列分析",
+                tools="pan,wheel_zoom,box_zoom,reset,save",
+                x_axis_label="数据点",
+                y_axis_label="数值"
+            )
+            
+            colors = ['red', 'green', 'blue', 'orange', 'purple']
+            for i, col in enumerate(numeric_cols[:5]):
+                x_data = list(range(len(sample_df)))
+                y_data = sample_df[col].tolist()
+                p3.line(
+                    x_data, y_data,
+                    legend_label=col, line_width=2, 
+                    color=colors[i % len(colors)], alpha=0.8
+                )
+            
+            p3.legend.location = "top_left"
+            p3.legend.click_policy = "hide"
+            
+            # 组合布局
+            layout = column(
+                row(p1, p2),
+                p3
+            )
+            
+            chart_path = output_dir / 'bokeh_dashboard.html'
+            output_file(str(chart_path))
+            save(layout)
+            charts.append(str(chart_path.name))
+            print(f"  ✅ 交互式仪表板: {chart_path.name}")
+        
+        return charts
+    
+    def generate_comprehensive_report(self, data_file, df, all_charts, output_dir):
+        """生成全库集成分析报告"""
+        numeric_cols = df.select_dtypes(include=[np.number]).columns.tolist()
+        
+        # 统计信息
+        total_charts = sum(len(charts) for charts in all_charts.values())
+        
+        report_content = f"""# 全库集成数据分析报告
+
+## 🎯 项目概览
+- **数据文件**: {data_file}
+- **分析时间**: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}
+- **数据规模**: {df.shape[0]:,} 行 × {df.shape[1]} 列
+- **分析维度**: {len(numeric_cols)} 个数值变量
+- **生成图表**: {total_charts} 个（跨5个可视化库）
+
+## 📊 数据基本信息
+### 数据概览
+```
+{df.info()}
+```
+
+### 描述性统计
+```
+{df.describe()}
+```
+
+## 🎨 可视化库使用详情
+
+### 📈 Matplotlib - 基础图表专家 ({len(all_charts['matplotlib'])} 个)
+**特色**: 经典统计图表，出版级质量
+"""
+        
+        for chart in all_charts['matplotlib']:
+            chart_name = chart.replace('_', ' ').replace('.png', '').title()
+            report_content += f"- **{chart_name}**: ![{chart_name}]({chart})\n"
+        
+        report_content += f"""
+
+### 📊 Seaborn - 统计可视化专家 ({len(all_charts['seaborn'])} 个)
+**特色**: 高级统计分析，美观的默认样式
+"""
+        
+        for chart in all_charts['seaborn']:
+            chart_name = chart.replace('_', ' ').replace('.png', '').title()
+            report_content += f"- **{chart_name}**: ![{chart_name}]({chart})\n"
+        
+        report_content += f"""
+
+### 🎯 Plotly - 交互式图表专家 ({len(all_charts['plotly'])} 个)
+**特色**: 高质量交互式图表，支持3D可视化
+"""
+        
+        for chart in all_charts['plotly']:
+            chart_name = chart.replace('_', ' ').replace('.html', '').title()
+            report_content += f"- **{chart_name}**: [查看交互式图表]({chart})\n"
+        
+        report_content += f"""
+
+### 🏢 pyecharts - 中文商业图表专家 ({len(all_charts['pyecharts'])} 个)
+**特色**: 中文友好，商业级图表，丰富的主题
+"""
+        
+        for chart in all_charts['pyecharts']:
+            chart_name = chart.replace('_', ' ').replace('.html', '').title()
+            report_content += f"- **{chart_name}**: [查看商业图表]({chart})\n"
+        
+        report_content += f"""
+
+### 📈 Bokeh - 专业交互式仪表板 ({len(all_charts['bokeh'])} 个)
+**特色**: 专业级交互式仪表板，Web应用集成
+"""
+        
+        for chart in all_charts['bokeh']:
+            chart_name = chart.replace('_', ' ').replace('.html', '').title()
+            report_content += f"- **{chart_name}**: [查看专业仪表板]({chart})\n"
+        
+        report_content += f"""
+
+## 💡 各库特色总结
+
+| 可视化库 | 主要优势 | 适用场景 | 图表数量 |
+|----------|----------|----------|----------|
+| **Matplotlib** | 基础图表，出版质量 | 学术论文，基础分析 | {len(all_charts['matplotlib'])} |
+| **Seaborn** | 统计分析，美观样式 | 数据探索，统计建模 | {len(all_charts['seaborn'])} |
+| **Plotly** | 交互式，3D支持 | 数据展示，在线分析 | {len(all_charts['plotly'])} |
+| **pyecharts** | 中文友好，商业级 | 商业报告，中文环境 | {len(all_charts['pyecharts'])} |
+| **Bokeh** | 专业仪表板，Web集成 | 企业应用，实时监控 | {len(all_charts['bokeh'])} |
+
+## 🎯 关键发现
+- **数据完整性**: 共 {df.shape[0]:,} 条记录，{len(numeric_cols)} 个数值变量
+- **可视化覆盖**: 使用5个主流可视化库，生成 {total_charts} 个不同类型图表
+- **分析深度**: 从基础统计到高级交互式分析，全方位数据洞察
+- **技术展示**: 每个库都发挥了其独特优势和特色功能
+
+## 🚀 技术架构
+- **数据处理**: Pandas + NumPy
+- **静态图表**: Matplotlib + Seaborn  
+- **交互图表**: Plotly + pyecharts + Bokeh
+- **输出格式**: PNG (静态) + HTML (交互式)
+- **中文支持**: 完整的中文字体和标签支持
+
+## 📋 使用建议
+1. **学术研究**: 使用 Matplotlib + Seaborn 的静态图表
+2. **商业报告**: 使用 pyecharts 的中文商业图表
+3. **在线展示**: 使用 Plotly 的交互式图表
+4. **企业应用**: 使用 Bokeh 的专业仪表板
+5. **综合分析**: 结合所有库的优势进行全方位分析
+
+---
+*全库集成分析报告生成于: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}*
+*输出目录: {output_dir}*
+*总图表数: {total_charts} 个*
+"""
+        
+        # 保存报告
+        report_path = output_dir / f"全库集成分析报告_{Path(data_file).stem}.md"
+        report_path.write_text(report_content, encoding='utf-8')
+        print(f"✅ 全库集成报告: {report_path}")
+        
+        return str(report_path)
+    
+    def analyze_file(self, data_file):
+        """分析单个数据文件 - 全库集成版"""
+        print(f"\n{'='*80}")
+        print(f"🚀 全库集成分析: {data_file}")
+        print(f"{'='*80}")
+        
+        # 设置输出目录
+        output_dir = self.setup_output_directory(data_file)
+        print(f"📁 输出目录: {output_dir}")
+        
+        # 加载数据
+        df = self._load_dataframe(data_file)
+        if df is None:
+            print(f"❌ 数据加载失败，中止对 {data_file} 的分析。")
+            return None
+
+        print(f"📊 原始数据形状: {df.shape}")
+        print(f"📋 原始列名: {list(df.columns)}")
+
+        # 清理列名中的BOM残留
+        df.columns = df.columns.str.replace('ï»¿', '')
+
+        # 强制转换数值类型，增加健壮性
+        for col in df.columns:
+            # 尝试将非对象类型的列转换为数值，对于已经是数值的类型没有影响
+            if df[col].dtype != 'object':
+                df[col] = pd.to_numeric(df[col], errors='coerce')
+        
+        # 获取数值列
+        numeric_cols = df.select_dtypes(include=[np.number]).columns.tolist()
+        
+        # 排除ID类的列
+        numeric_cols = [col for col in numeric_cols if 'id' not in col.lower()]
+        
+        print(f"🔢 识别出的数值列 (用于分析): {numeric_cols}")
+
+        if not numeric_cols:
+            print("⚠️ 未找到可用于分析的数值列。图表生成将受限。")
+            # 即使没有数值列，也继续生成报告
+        
+        print(f"🔢 数值列: {numeric_cols}")
+        
+        # 使用所有可视化库生成图表
+        all_charts = {}
+        
+        # Matplotlib 图表
+        all_charts['matplotlib'] = self.matplotlib_charts(df, output_dir, numeric_cols)
+        
+        # Seaborn 图表
+        all_charts['seaborn'] = self.seaborn_charts(df, output_dir, numeric_cols)
+        
+        # Plotly 图表
+        all_charts['plotly'] = self.plotly_charts(df, output_dir, numeric_cols)
+        
+        # pyecharts 图表
+        all_charts['pyecharts'] = self.pyecharts_charts(df, output_dir, numeric_cols)
+        
+        # Bokeh 图表
+        all_charts['bokeh'] = self.bokeh_charts(df, output_dir, numeric_cols)
+        
+        # 生成综合报告
+        print("\n📝 正在生成全库集成分析报告...")
+        report_path = self.generate_comprehensive_report(data_file, df, all_charts, output_dir)
+        
+        # 统计结果
+        total_charts = sum(len(charts) for charts in all_charts.values())
+        
+        print(f"\n🎉 全库集成分析完成！")
+        print(f"📁 输出目录: {output_dir}")
+        print(f"📊 图表统计:")
+        for lib, charts in all_charts.items():
+            print(f"  - {lib.title()}: {len(charts)} 个")
+        print(f"📈 总图表数: {total_charts} 个")
+        print(f"📝 分析报告: {report_path}")
+        
+        return output_dir
+    
+    def analyze_all_files(self):
+        """分析所有数据文件 - 全库集成版"""
+        data_files = self.find_data_files()
+        
+        if not data_files:
+            print("❌ 未找到数据文件")
+            return
+        
+        print("🚀 启动全库集成数据分析系统")
+        print("🎨 支持的可视化库:")
+        print("  ✅ Matplotlib - 基础图表专家")
+        print("  ✅ Seaborn - 统计可视化专家") 
+        print("  ✅ Plotly - 交互式图表专家")
+        print("  ✅ pyecharts - 中文商业图表专家")
+        print("  ✅ Bokeh - 专业交互式仪表板")
+        
+        print(f"\n🔍 发现 {len(data_files)} 个数据文件:")
+        for file in data_files:
+            print(f"  - {file}")
+        
+        results = []
+        for data_file in data_files:
+            try:
+                result_dir = self.analyze_file(data_file)
+                results.append(result_dir)
+            except Exception as e:
+                print(f"❌ 分析 {data_file} 时出错: {str(e)}")
+                continue
+        
+        print(f"\n🎊 全库集成分析完成！")
+        print(f"📁 结果保存在: {self.output_base_dir}")
+        print(f"✅ 成功分析: {len(results)} 个文件")
+        print(f"🎨 使用了5个可视化库的全部特色功能")
+        
+        return results
+
+def main():
+    """主函数"""
+    analyzer = FullLibraryAnalyzer()
+    analyzer.analyze_all_files()
+
+if __name__ == "__main__":
+    main()

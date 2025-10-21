@@ -1,0 +1,11 @@
+fastapi
+uvicorn[standard]
+python-multipart
+pandas
+numpy
+matplotlib
+seaborn
+plotly
+pyecharts
+bokeh
+aiofiles

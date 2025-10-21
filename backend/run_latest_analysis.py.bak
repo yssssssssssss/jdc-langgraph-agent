@@ -1,0 +1,104 @@
+#!/usr/bin/env python3
+"""
+运行最新数据文件分析脚本
+自动读取 data 目录下更新时间最新的 CSV 或 Excel 文件，并使用全库集成分析
+"""
+
+import os
+import sys
+from pathlib import Path
+from datetime import datetime
+import pandas as pd
+
+def get_latest_data_file(data_dir: str = "data") -> Path:
+    """在 data 目录下找到修改时间最新的 CSV/Excel 文件"""
+    base = Path(data_dir)
+    if not base.exists():
+        raise FileNotFoundError(f"未找到数据目录: {base.resolve()}")
+    
+    patterns = ["*.csv", "*.xlsx", "*.xls"]
+    candidates = []
+    for pat in patterns:
+        candidates.extend(base.glob(pat))
+    
+    if not candidates:
+        raise FileNotFoundError(f"未在 {base.resolve()} 下找到 CSV/Excel 数据文件")
+    
+    # 按修改时间排序，取最新
+    candidates.sort(key=lambda p: p.stat().st_mtime, reverse=True)
+    return candidates[0]
+
+
+def main():
+    """主函数"""
+    print("🚀 启动最新数据文件分析器")
+    print("=" * 60)
+    
+    try:
+        # 1. 找到最新文件
+        latest_file = get_latest_data_file("data")
+        print(f"🔍 找到最新数据文件: {latest_file.name}")
+        print(f"📅 修改时间: {datetime.fromtimestamp(latest_file.stat().st_mtime).strftime('%Y-%m-%d %H:%M:%S')}")
+        print(f"📊 文件大小: {latest_file.stat().st_size / 1024:.1f} KB")
+        
+        # 2. 检查文件内容
+        try:
+            if latest_file.suffix.lower() == '.csv':
+                df = pd.read_csv(latest_file)
+            else:
+                df = pd.read_excel(latest_file)
+            
+            print(f"📈 数据形状: {df.shape[0]:,} 行 × {df.shape[1]} 列")
+            print(f"📋 列名: {list(df.columns)}")
+            
+        except Exception as e:
+            print(f"⚠️  读取文件时出现警告: {e}")
+            print("继续进行分析...")
+        
+        # 3. 导入并运行全库分析
+        print("\n🎨 启动全库集成分析...")
+        print("=" * 60)
+        
+        try:
+            # 导入分析器
+            from full_library_analysis import FullLibraryAnalyzer
+            
+            # 创建分析器实例
+            analyzer = FullLibraryAnalyzer()
+            
+            # 直接分析找到的最新文件
+            result_dir = analyzer.analyze_file(str(latest_file))
+            
+            print("\n🎉 分析完成！")
+            print(f"📁 结果保存在: {result_dir}")
+            
+                
+        except ImportError as e:
+            print(f"❌ 无法导入分析模块: {e}")
+            print("请确保 full_library_analysis.py 文件存在且可导入")
+            return False
+            
+        except Exception as e:
+            print(f"❌ 分析过程中出错: {e}")
+            return False
+            
+    except FileNotFoundError as e:
+        print(f"❌ {e}")
+        print("请确保:")
+        print("  1. 存在 ./data 目录")
+        print("  2. data 目录中有 CSV 或 Excel 文件")
+        return False
+        
+    except Exception as e:
+        print(f"❌ 发生未知错误: {e}")
+        return False
+    
+    return True
+
+if __name__ == "__main__":
+    success = main()
+    if success:
+        print("\n✅ 程序执行成功")
+    else:
+        print("\n❌ 程序执行失败")
+        sys.exit(1)
